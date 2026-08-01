@@ -30,10 +30,10 @@ attacks <- function(ab, base_apr, ubab = TRUE) {
 #' @param haste Logical. Adds one attack at highest AB.
 #' @param flurry Logical. Adds one attack at highest AB, applies -2 penalty to all attacks.
 #' @param dualwield Logical. Adds two off-hand attacks, applies -2 penalty to all attacks.
-#' @param ferocity Logical. Adds one attack at highest AB.
+#' @param extra_apr Logical. Adds one attack at highest AB.
 #'
 #' @return A data frame where each column represents an attack and each row represents a d20 roll outcome (1-20).
-attacks_df <- function(ab, base_apr, ubab = FALSE, haste = TRUE, flurry = FALSE, dualwield = FALSE, ferocity = FALSE) {
+attacks_df <- function(ab, base_apr, ubab = FALSE, haste = TRUE, flurry = FALSE, dualwield = FALSE, extra_apr = FALSE) {
   df <- data.frame("1" = roll20)
   attack_values <- attacks(ab, base_apr, ubab)
   
@@ -58,7 +58,7 @@ attacks_df <- function(ab, base_apr, ubab = FALSE, haste = TRUE, flurry = FALSE,
     df <- df - 2
   }
   # Add extra attack at full BAB (barbarian extra APR)
-  if (ferocity) df$ferocity <- attacks(ab, base_apr, ubab)[1] + roll20
+  if (extra_apr) df$extra_apr <- attacks(ab, base_apr, ubab)[1] + roll20
   
   return(df)
 }
@@ -75,12 +75,12 @@ attacks_df <- function(ab, base_apr, ubab = FALSE, haste = TRUE, flurry = FALSE,
 #' @param haste Logical. Haste active.
 #' @param flurry Logical. Flurry of Blows active.
 #' @param dualwield Logical. Dual Wielding active.
-#' @param ferocity Logical. Ferocity (+1 APR) active.
+#' @param extra_apr Logical. extra_apr (+1 APR) active.
 #' @param enemy_ac Numeric. The Armor Class of the target.
 #'
 #' @return Numeric. The total number of successful hits out of all d20 permutations
-hits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac) {
-  hit_rolls <- attacks_df(ab, base_apr, ubab, haste, flurry, dualwield, ferocity) - enemy_ac
+hits <- function(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac) {
+  hit_rolls <- attacks_df(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr) - enemy_ac
   
   # NWN Rule: Natural 1 always misses, Natural 20 always hits
   hit_rolls[1, ] <- -1
@@ -101,13 +101,13 @@ hits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_a
 #' @param haste Logical. Haste active.
 #' @param flurry Logical. Flurry of Blows active.
 #' @param dualwield Logical. Dual Wielding active.
-#' @param ferocity Logical. Ferocity (+1 APR) active.
+#' @param extra_apr Logical. extra_apr (+1 APR) active.
 #' @param enemy_ac Numeric. The Armor Class of the target.
 #' @param crit_range Numeric. The lowest number required to threaten a critical hit (e.g., 19 for 19-20).
 #'
 #' @return Numeric. The expected number of confirmed critical hits.
-crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac, crit_range) {
-  crit_rolls <- attacks_df(ab, base_apr, ubab, haste, flurry, dualwield, ferocity) - enemy_ac
+crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac, crit_range) {
+  crit_rolls <- attacks_df(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr) - enemy_ac
   
   # Isolate rolls that fall within the critical threat range
   crits <- crit_rolls[crit_range:20, ]
@@ -117,7 +117,7 @@ crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_
   crit_chance <- crits / (length(crit_rolls) * nrow(crit_rolls))
   
   # Multiply threat chance by total successful hits to get confirmed crits
-  crits <- hits(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac) * crit_chance
+  crits <- hits(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac) * crit_chance
   return(crits)
 }
 
@@ -132,7 +132,7 @@ crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_
 #' @param haste Logical. Haste active.
 #' @param flurry Logical. Flurry of Blows active.
 #' @param dualwield Logical. Dual Wielding active.
-#' @param ferocity Logical. Ferocity (+1 APR) active.
+#' @param extra_apr Logical. extra_apr (+1 APR) active.
 #' @param enemy_ac Numeric. The Armor Class of the target.
 #' @param crit_range Numeric. Lowest d20 roll to threaten a crit.
 #' @param crit_threat Numeric. The critical multiplier (e.g., 2 for x2, 3 for x3).
@@ -140,9 +140,9 @@ crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_
 #' @param sneak_per_hit Numeric. Average precision/sneak attack damage applied on every hit (not multiplied on crits).
 #'
 #' @return Numeric. The average Damage Per Round against the specified AC.
-damage <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac, crit_range, crit_threat, dmg_per_hit, sneak_per_hit) {
-  crits_val <- crits(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac, crit_range)
-  hits_val <- hits(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac) - crits_val
+damage <- function(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac, crit_range, crit_threat, dmg_per_hit, sneak_per_hit) {
+  crits_val <- crits(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac, crit_range)
+  hits_val <- hits(ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, enemy_ac) - crits_val
   
   # Regular hits calculate base damage + sneak attack
   hits_damage <- hits_val * (dmg_per_hit + sneak_per_hit)
@@ -161,25 +161,25 @@ damage <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy
 #' Designed to consume a row of build data (e.g., from a Google Sheet) and an AC range.
 #'
 #' @param row_data A list or single-row data frame containing build parameters 
-#'                 (ab, base_apr, ubab, haste, flurry, dualwield, ferocity, crit_range, crit_threat, dmg_per_hit, sneak_per_hit).
+#'                 (ab, base_apr, ubab, haste, flurry, dualwield, extra_apr, crit_range, crit_threat, dmg_per_hit, sneak_per_hit).
 #' @param ac_sequence A numeric vector of Armor Classes to test against (e.g., 30:40).
 #'
 #' @return A numeric vector representing the expected Damage Per Round for each AC in the sequence.
 calculate_dpr_for_build <- function(row_data, ac_sequence) {
   sapply(ac_sequence, function(enemy_ac) {
     damage(
-      ab = row_data$ab,
-      base_apr = row_data$base_apr,
-      ubab = as.logical(row_data$ubab),
-      haste = as.logical(row_data$haste),
-      flurry = as.logical(row_data$flurry),
-      dualwield = as.logical(row_data$dualwield),
-      ferocity = as.logical(row_data$ferocity),
+      ab = row_data$"Stable AB",
+      base_apr = row_data$"Base APR",
+      haste = as.logical(row_data$"Has Haste"),
+      dualwield = as.logical(row_data$"Has Dualwield"),
+      ubab = as.logical(row_data$"Has UBAB"),
+      flurry = as.logical(row_data$"Has Flurry"),
+      extra_apr = as.logical(row_data$"Has Extra APR"),
       enemy_ac = enemy_ac,
-      crit_range = row_data$crit_range,
-      crit_threat = row_data$crit_threat,
-      dmg_per_hit = row_data$dmg_per_hit,
-      sneak_per_hit = row_data$sneak_per_hit
+      crit_range = row_data$"Critical Range",
+      crit_threat = row_data$"Critical Threat",
+      dmg_per_hit = row_data$"Damage Per Hit",
+      sneak_per_hit = row_data$"Sneak Per Hit"
     )
   })
 }
