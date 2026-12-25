@@ -92,8 +92,8 @@ hits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_a
 
 #' Calculate Expected Critical Hits
 #' 
-#' Determines the expected number of critical hits by calculating threat chance 
-#' and multiplying it by the confirmation chance (which is equal to the hit chance).
+#' Determines the expected number of critical hits by multiplying each attack's 
+#' threat chance by its own confirmation chance (which is equal to its hit chance).
 #'
 #' @param ab Numeric. Highest Attack Bonus.
 #' @param base_apr Numeric. Base Attacks Per Round.
@@ -109,15 +109,16 @@ hits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_a
 crits <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac, crit_range) {
   crit_rolls <- attacks_df(ab, base_apr, ubab, haste, flurry, dualwield, ferocity) - enemy_ac
   
-  # Isolate rolls that fall within the critical threat range
-  crits <- crit_rolls[crit_range:20, ]
-  crits <- length(crits[crits >= 0])
+  # NWN Rule: Natural 1 always misses, Natural 20 always hits
+  crit_rolls[1, ] <- -1
+  crit_rolls[20, ] <- 1
   
-  # Calculate base percentage chance to threaten
-  crit_chance <- crits / (length(crit_rolls) * nrow(crit_rolls))
+  # Count per attack (column), because the same attack must both threaten and confirm
+  hits_per_attack <- colSums(crit_rolls >= 0)
+  threats_per_attack <- colSums(crit_rolls[crit_range:20, , drop = FALSE] >= 0)
   
-  # Multiply threat chance by total successful hits to get confirmed crits
-  crits <- hits(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy_ac) * crit_chance
+  # Expected confirmed crits for each attack: threatening rolls times the chance to confirm
+  crits <- sum(threats_per_attack * hits_per_attack / nrow(crit_rolls))
   return(crits)
 }
 
@@ -147,8 +148,8 @@ damage <- function(ab, base_apr, ubab, haste, flurry, dualwield, ferocity, enemy
   # Regular hits calculate base damage + sneak attack
   hits_damage <- hits_val * (dmg_per_hit + sneak_per_hit)
   
-  # Crits multiply base damage, but do NOT multiply sneak attack damage
-  crits_damage <- dmg_per_hit * crits_val * crit_threat
+  # Crits multiply base damage and add sneak attack damage once, unmultiplied
+  crits_damage <- crits_val * (dmg_per_hit * crit_threat + sneak_per_hit)
   
   # Divide by 20 to average out the 1:20 matrix permutations
   total_damage <- (hits_damage + crits_damage) / 20

@@ -39,7 +39,13 @@ hits = function(ab, apr, rapid, haste, ac)
 
 crits = function(ab, apr, rapid, haste, ac, crit_range)
 {
-  hits(ab,apr,rapid,haste,ac) * crit_range
+  # crit_range is the chance to threaten, e.g. 0.3 for 15-20
+  rolls = attacks_prob(ab, apr, rapid, haste) - ac
+  rolls[1,] <- -1
+  rolls[20,] <- 1
+  # Count per attack (column), because the same attack must both threaten and confirm
+  threats = colSums(rolls[(21 - round(crit_range * 20)):20, , drop = FALSE] >= 0)
+  sum(threats * colSums(rolls >= 0) / 20)
 }
 
 damage = function(ab, apr, rapid, haste, ac, crit_range, crit_threat, damage, masscrit, sneak)
@@ -48,7 +54,8 @@ damage = function(ab, apr, rapid, haste, ac, crit_range, crit_threat, damage, ma
   hits = hits(ab, apr, rapid, haste, ac)
   hits = hits - crits
   hits_damage = hits * (damage + sneak)
-  crits_damage = crits * masscrit + damage * crits * crit_threat
+  # Sneak attack is added once on a crit, never multiplied
+  crits_damage = crits * (masscrit + sneak) + damage * crits * crit_threat
   damage = (hits_damage + crits_damage) / 20
   return(damage)
 }
